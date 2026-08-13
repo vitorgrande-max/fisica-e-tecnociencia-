@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>MotionDetect AI Ultra</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Estilos personalizados para suporte móvel e efeitos */
+        body {
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .glass-card {
+            background: rgba(15, 23, 42, 0.6);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .alarm-flash {
+            animation: strobe 0.5s infinite alternate;
+        }
+
+        @keyframes strobe {
+            0% { background-color: rgba(225, 29, 72, 0.35); box-shadow: inset 0 0 50px rgba(225, 29, 72, 0.8); }
+            100% { background-color: rgba(15, 23, 42, 0.95); box-shadow: inset 0 0 0px transparent; }
+        }
+
+        .pulse-orb {
+            animation: orb-pulse 2s infinite ease-in-out;
+        }
+
+        @keyframes orb-pulse {
+            0%, 100% { transform: scale(1); opacity: 0.8; }
+            50% { transform: scale(1.08); opacity: 1; }
+        }
+
+        /* Estilização da barra de rolagem */
+        ::-webkit-scrollbar {
+            width: 4px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.5);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(51, 65, 85, 0.8);
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body id="mainBody" class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans select-none overflow-x-hidden transition-colors duration-300">
+
+    <!-- Efeito de Fundo Neon -->
+    <div class="fixed -top-24 -left-24 w-72 h-72 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
+    <div class="fixed -bottom-24 -right-24 w-72 h-72 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none"></div>
+
+    <!-- Cabeçalho -->
+    <header class="glass-panel sticky top-0 z-50 px-4 py-3 border-b border-slate-800/80 flex justify-between items-center">
+        <div class="flex items-center gap-2.5">
+            <div class="relative flex items-center justify-center w-3 h-3">
+                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+            </div>
+            <h1 class="font-black text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-teal-300 to-cyan-400 text-base tracking-wide">
+                MOTION<span class="text-xs font-light text-slate-400 uppercase ml-1 tracking-widest">Ultra</span>
+            </h1>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <!-- Botão do Som de Alarme -->
+            <button id="btnAudioToggle" class="px-3 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700/50 text-slate-300 text-xs flex items-center gap-1.5 active:scale-95 transition shadow-sm">
+                <svg id="iconAudioOn" class="w-4 h-4 text-emerald-400 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path></svg>
+                <svg id="iconAudioOff" class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"></path></svg>
+                <span id="labelAudio" class="font-medium text-[11px]">Alarme: OFF</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Navegação de Modos (3 Modos) -->
+    <nav class="p-2 max-w-md mx-auto w-full">
+        <div class="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-slate-900/90 border border-slate-800">
+            <button id="tabSensors" class="py-2 px-1.5 rounded-xl text-[11px] font-bold transition flex items-center justify-center gap-1 bg-gradient-to-r from-emerald-500 to-teal-600 text-slate-950 shadow-md">
+                <span>📱</span> Movimento
+            </button>
+            <button id="tabCamera" class="py-2 px-1.5 rounded-xl text-[11px] font-semibold transition flex items-center justify-center gap-1 text-slate-400 hover:text-slate-200">
+                <span>📷 Visual</span>
+            </button>
+            <button id="tabAudio" class="py-2 px-1.5 rounded-xl text-[11px] font-semibold transition flex items-center justify-center gap-1 text-slate-400 hover:text-slate-200">
+                <span>🎙️ Ruído / Som</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- Conteúdo Principal -->
+    <main class="flex-1 p-4 max-w-md mx-auto w-full flex flex-col justify-between space-y-4">
+
+        <!-- Banner de Alerta Visual Extremo -->
+        <div id="alarmBanner" class="hidden relative overflow-hidden rounded-2xl p-4 border border-rose-500/50 bg-rose-950/40 backdrop-blur-md text-center shadow-lg shadow-rose-950/50">
+            <div class="absolute inset-0 bg-gradient-to-r from-rose-500/10 via-red-500/20 to-rose-500/10 animate-pulse"></div>
+            <div class="relative z-10 flex items-center justify-center gap-2">
+                <span class="text-xl animate-bounce">🚨</span>
+                <span id="alarmBannerText" class="font-black text-rose-300 tracking-wider text-base uppercase">Movimento Detetado!</span>
+                <span class="text-xl animate-bounce">🚨</span>
+            </div>
+        </div>
+
+        <!-- Banner de Contagem Regressiva para Armar -->
+        <div id="countdownBanner" class="hidden glass-panel p-4 rounded-2xl border border-cyan-500/40 text-center space-y-2">
+            <p class="text-xs text-cyan-300 font-medium">A armar sistema... Coloque o dispositivo num local fixo!</p>
+            <div id="countdownTimer" class="text-3xl font-black text-cyan-400">5</div>
+        </div>
+
+        <!-- PAINEL 1: SENSORES FÍSICOS (Acelerómetro) -->
+        <section id="panelSensors" class="space-y-4">
+            
+            <!-- Requisito de Permissão iOS -->
+            <div id="iosPermissionBox" class="hidden glass-panel border border-amber-500/40 p-4 rounded-2xl text-center space-y-2">
+                <p class="text-amber-200 text-xs">Os dispositivos iOS exigem autorização manual para aceder ao giroscópio e acelerómetro.</p>
+                <button id="btnRequestPermission" class="w-full py-2.5 bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 font-bold rounded-xl text-xs active:scale-95 transition shadow-lg shadow-amber-500/20">
+                    Ativar Sensores do Dispositivo
+                </button>
+            </div>
+
+            <!-- Indicador Principal (Orbe Vibrante 3D) -->
+            <div class="glass-panel p-6 rounded-3xl border border-slate-800 text-center relative overflow-hidden flex flex-col items-center justify-center shadow-2xl">
+                
+                <!-- Orbe Central de Energia -->
+                <div class="relative my-3 flex items-center justify-center">
+                    <div id="orbOuter" class="w-32 h-32 rounded-full border border-emerald-500/30 flex items-center justify-center transition-all duration-300">
+                        <div id="orbMiddle" class="w-24 h-24 rounded-full bg-emerald-500/10 border border-emerald-500/50 flex items-center justify-center transition-all duration-300">
+                            <div id="orbInner" class="w-16 h-16 rounded-full bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center shadow-lg shadow-emerald-500/30 pulse-orb transition-all duration-300">
+                                <svg class="w-8 h-8 text-slate-950" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Métricas do Movimento -->
+                <div class="space-y-1 z-10">
+                    <p class="text-[10px] text-slate-400 font-bold uppercase tracking-widest">Intensidade do Movimento</p>
+                    <div id="sensorGauge" class="text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-slate-100 to-slate-300">
+                        0.0 <span class="text-xs font-normal text-slate-500">m/s²</span>
+                    </div>
+                </div>
+
+                <!-- Barra Visual de Progresso -->
+                <div class="w-full bg-slate-900/80 h-2.5 rounded-full overflow-hidden mt-4 border border-slate-800/80">
+                    <div id="sensorBar" class="bg-gradient-to-r from-emerald-500 to-teal-400 h-full w-0 transition-all duration-75"></div>
+                </div>
+            </div>
+
+            <!-- Visualização dos Eixos (X, Y, Z) -->
+            <div class="grid grid-cols-3 gap-2">
+                <div class="glass-card p-3 rounded-2xl border border-slate-800/60 text-center">
+                    <span class="text-[10px] text-slate-400 uppercase font-semibold block mb-0.5">Eixo X</span>
+                    <span id="valX" class="font-mono font-bold text-emerald-400 text-sm">0.00</span>
+                </div>
+                <div class="glass-card p-3 rounded-2xl border border-slate-800/60 text-center">
+                    <span class="text-[10px] text-slate-400 uppercase font-semibold block mb-0.5">Eixo Y</span>
+                    <span id="valY" class="font-mono font-bold text-teal-400 text-sm">0.00</span>
+                </div>
+                <div class="glass-card p-3 rounded-2xl border border-slate-800/60 text-center">
+                    <span class="text-[10px] text-slate-400 uppercase font-semibold block mb-0.5">Eixo Z</span>
+                    <span id="valZ" class="font-mono font-bold text-cyan-400 text-sm">0.00</span>
+                </div>
+            </div>
+
+            <!-- Controlo de Sensibilidade -->
+            <div class="glass-panel p-4 rounded-2xl border border-slate-800/80 space-y-3">
+                <div class="flex justify-between items-center text-xs">
+                    <span class="text-slate-300 font-semibold">Sensibilidade do Detetor</span>
+                    <span id="sensorSensLabel" class="text-emerald-400 font-bold px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/20">Média (12.0)</span>
+                </div>
+                <input id="sensorSensSlider" type="range" min="3" max="30" step="0.5" value="12" class="w-full accent-emerald-400 h-1.5 bg-slate-800 rounded-lg cursor-pointer">
+                <div class="flex justify-between text-[10px] text-slate-500 font-medium">
+                    <span>Muito Sensível</span>
+                    <span>Pouco Sensível</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- PAINEL 2: CÂMARA DE VÍDEO & RADAR -->
+        <section id="panelCamera" class="hidden space-y-4">
+            
+            <!-- Área da Câmara com Radar Overlay -->
+            <div class="relative bg-black rounded-3xl overflow-hidden border border-slate-800 aspect-video shadow-2xl flex items-center justify-center">
+                <!-- Elementos de Vídeo e Processamento -->
+                <video id="webcamVideo" class="w-full h-full object-cover" playsinline muted></video>
+                <canvas id="motionCanvas" class="hidden"></canvas>
+                
+                <!-- Canvas de Animação do Radar/Grelha de Deteção -->
+                <canvas id="radarCanvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+
+                <!-- Moldura Cyber / HUD -->
+                <div class="absolute inset-0 border border-emerald-500/20 rounded-3xl pointer-events-none"></div>
+                <div class="absolute top-3 left-3 flex items-center gap-1.5 bg-slate-950/70 backdrop-blur-md px-2.5 py-1 rounded-full border border-slate-800 text-[10px] text-emerald-400 font-mono">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    RADAR ATIVO
+                </div>
+
+                <!-- Overlay de Alerta Vermelho -->
+                <div id="camOverlay" class="absolute inset-0 border-4 border-transparent transition-all duration-150 pointer-events-none"></div>
+
+                <!-- Botão para Inverter Câmara -->
+                <button id="btnToggleCam" class="absolute bottom-3 right-3 bg-slate-950/80 backdrop-blur-md border border-slate-700/60 text-slate-200 px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 active:scale-95 transition shadow-lg">
+                    <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                    Trocar Câmara
+                </button>
+            </div>
+
+            <!-- Medidor de Mudança Visual -->
+            <div class="glass-panel p-4 rounded-2xl border border-slate-800 space-y-2">
+                <div class="flex justify-between items-center text-xs">
+                    <span class="text-slate-300 font-medium">Variação de Imagem</span>
+                    <span id="camMotionValue" class="font-mono text-emerald-400 font-bold bg-emerald-500/10 px-2 py-0.5 rounded-md border border-emerald-500/20">0%</span>
+                </div>
+                <div class="w-full bg-slate-900/80 h-2.5 rounded-full overflow-hidden border border-slate-800">
+                    <div id="camMotionBar" class="bg-gradient-to-r from-emerald-500 to-teal-400 h-full w-0 transition-all duration-75"></div>
+                </div>
+            </div>
+
+            <!-- Sensibilidade da Câmara -->
+            <div class="glass-panel p-4 rounded-2xl border border-slate-800 space-y-2">
+                <div class="flex justify-between items-center text-xs">
+                    <span class="text-slate-300 font-medium">Limiar de Ativação</span>
+                    <span id="camSensLabel" class="text-emerald-400 font-bold">5%</span>
+                </div>
+                <input id="camSensSlider" type="range" min="1" max="25" step="1" value="5" class="w-full accent-emerald-400 h-1.5 bg-slate-800 rounded-lg cursor-pointer">
+            </div>
+        </section>
+
+        <!-- PAINEL 3: DETETOR DE SOM / RUÍDO -->
+        <section id="panelAudio" class="hidden space-y-4">
+            
+            <!-- Painel do Microfone e Onda Visual -->
+            <div class="glass-panel p-6 rounded-3xl border border-slate-800 text-center relative overflow-hidden flex flex-col items-center justify-center shadow-2xl">
+                
+                <!-- Botão para Ativar Microfone se Não Estiver Ativo -->
+                <div id="micPermissionBox" class="w-full space-y-3">
+                    <p class="text-xs text-slate-300">É necessária autorização para aceder ao microfone e detetar sons ambientes.</p>
+                    <button id="btnStartMic" class="w-full py-3 bg-gradient-to-r from-emerald-500 to-teal-600 text-slate-950 font-bold rounded-2xl text-xs active:scale-95 transition shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"></path></svg>
+                        Ativar Detetor de Microfone
+                    </button>
+                </div>
+
+                <!-- Visualizador de Onda de Som (Canvas) -->
+                <div id="micActiveArea" class="hidden w-full space-y-3">
+                    <div class="relative w-full h-24 rounded-2xl bg-slate-950/80 overflow-hidden border border-slate-800 flex items-center justify-center">
+                        <canvas id="audioVisualizer" class="w-full h-full"></canvas>
+                        <div class="absolute top-2 left-3 flex items-center gap-1.5 text-[10px] text-emerald-400 font-mono">
+                            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                            MICROFONE ATIVO
+                        </div>
+                    </div>
+
+                    <!-- Medidor de Intensidade de Som -->
+                    <div class="space-y-1">
+                        <p class="text-[10px] text-slate-400 font-bold uppercase tracking-widest">Nível de Ruído</p>
+                        <div id="audioGauge" class="text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-slate-100 to-slate-300">
+                            0 <span class="text-xs font-normal text-slate-500">dB</span>
+                        </div>
+                    </div>
+
+                    <!-- Barra VU de Volume -->
+                    <div class="w-full bg-slate-900/80 h-3 rounded-full overflow-hidden border border-slate-800">
+                        <div id="audioVolumeBar" class="bg-gradient-to-r from-emerald-500 via-teal-400 to-rose-500 h-full w-0 transition-all duration-75"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Controlo de Sensibilidade do Som -->
+            <div class="glass-panel p-4 rounded-2xl border border-slate-800 space-y-3">
+                <div class="flex justify-between items-center text-xs">
+                    <span class="text-slate-300 font-semibold">Limiar de Ruído</span>
+                    <span id="audioSensLabel" class="text-emerald-400 font-bold px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/20">45 dB</span>
+                </div>
+                <input id="audioSensSlider" type="range" min="10" max="90" step="1" value="45" class="w-full accent-emerald-400 h-1.5 bg-slate-800 rounded-lg cursor-pointer">
+                <div class="flex justify-between text-[10px] text-slate-500 font-medium">
+                    <span>Sons Suaves (Sussurro)</span>
+                    <span>Sons Fortes (Palmas/Gritos)</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Ação de Armar Alarme (Modo Proteção) -->
+        <button id="btnArmSystem" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 text-slate-950 font-black text-xs uppercase tracking-wider shadow-lg shadow-emerald-500/20 active:scale-98 transition flex items-center justify-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+            <span id="btnArmLabel">Armar Alarme de Segurança (5s)</span>
+        </button>
+
+        <!-- Histórico e Registos -->
+        <div class="glass-panel rounded-2xl p-4 border border-slate-800/80 space-y-3">
+            <div class="flex justify-between items-center">
+                <div class="flex items-center gap-2">
+                    <h3 class="text-xs font-bold text-slate-300 uppercase tracking-wider">Registo de Detecções</h3>
+                    <span id="logCount" class="text-[10px] font-bold bg-slate-800 px-2 py-0.5 rounded-full text-slate-400">0</span>
+                </div>
+                <button id="btnClearLog" class="text-[10px] text-slate-500 hover:text-slate-300 transition font-medium">Limpar</button>
+            </div>
+            <ul id="eventLog" class="space-y-1.5 text-xs max-h-28 overflow-y-auto font-mono text-slate-300 divide-y divide-slate-800/50">
+                <li class="py-1 text-slate-500 italic text-[11px]">Nenhum movimento ou som detetado.</li>
+            </ul>
+        </div>
+
+    </main>
+
+    <!-- Rodapé -->
+    <footer class="p-3 text-center text-[10px] text-slate-600 border-t border-slate-900/80">
+        MotionDetect Ultra &bull; Aplicação Otimizada para Telemóveis
+    </footer>
+
+    <!-- LÓGICA EM JAVASCRIPT -->
+    <script>
+        // Estado da Aplicação
+        const state = {
+            activeTab: 'sensors', // 'sensors', 'camera', 'audio'
+            audioEnabled: false,
+            sensorThreshold: 12.0,
+            cameraThreshold: 5,
+            audioThreshold: 45, // Limiar de dB para o alarme
+            isIos: typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function',
+            lastMotionTime: 0,
+            currentFacingMode: 'environment',
+            stream: null,
+            micStream: null,
+            audioContext: null,
+            analyser: null,
+            armed: false,
+            armCountdown: 0,
+            totalLogs: 0
+        };
+
+        // DOM Elements
+        const mainBody = document.getElementById('mainBody');
+        const tabSensors = document.getElementById('tabSensors');
+        const tabCamera = document.getElementById('tabCamera');
+        const tabAudio = document.getElementById('tabAudio');
+        const panelSensors = document.getElementById('panelSensors');
+        const panelCamera = document.getElementById('panelCamera');
+        const panelAudio = document.getElementById('panelAudio');
+        
+        const alarmBanner = document.getElementById('alarmBanner');
+        const alarmBannerText = document.getElementById('alarmBannerText');
+        const countdownBanner = document.getElementById('countdownBanner');
+        const countdownTimer = document.getElementById('countdownTimer');
+        const btnArmSystem = document.getElementById('btnArmSystem');
+        const btnArmLabel = document.getElementById('btnArmLabel');
+
+        const btnAudioToggle = document.getElementById('btnAudioToggle');
+        const iconAudioOn = document.getElementById('iconAudioOn');
+        const iconAudioOff = document.getElementById('iconAudioOff');
+        const labelAudio = document.getElementById('labelAudio');
+        
+        // Elementos do Orbe e Indicadores
+        const orbOuter = document.getElementById('orbOuter');
+        const orbMiddle = document.getElementById('orbMiddle');
+        const orbInner = document.getElementById('orbInner');
+        const sensorGauge = document.getElementById('sensorGauge');
+        const sensorBar = document.getElementById('sensorBar');
+        const valX = document.getElementById('valX');
+        const valY = document.getElementById('valY');
+        const valZ = document.getElementById('valZ');
+        const sensorSensSlider = document.getElementById('sensorSensSlider');
+        const sensorSensLabel = document.getElementById('sensorSensLabel');
+        const iosPermissionBox = document.getElementById('iosPermissionBox');
+        const btnRequestPermission = document.getElementById('btnRequestPermission');
+
+        // Elementos da Câmara & Radar
+        const webcamVideo = document.getElementById('webcamVideo');
+        const motionCanvas = document.getElementById('motionCanvas');
+        const radarCanvas = document.getElementById('radarCanvas');
+        const camMotionValue = document.getElementById('camMotionValue');
+        const camMotionBar = document.getElementById('camMotionBar');
+        const camSensSlider = document.getElementById('camSensSlider');
+        const camSensLabel = document.getElementById('camSensLabel');
+        const camOverlay = document.getElementById('camOverlay');
+        const btnToggleCam = document.getElementById('btnToggleCam');
+
+        // Elementos do Detetor de Som
+        const micPermissionBox = document.getElementById('micPermissionBox');
+        const btnStartMic = document.getElementById('btnStartMic');
+        const micActiveArea = document.getElementById('micActiveArea');
+        const audioVisualizer = document.getElementById('audioVisualizer');
+        const audioGauge = document.getElementById('audioGauge');
+        const audioVolumeBar = document.getElementById('audioVolumeBar');
+        const audioSensSlider = document.getElementById('audioSensSlider');
+        const audioSensLabel = document.getElementById('audioSensLabel');
+
+        const eventLog = document.getElementById('eventLog');
+        const logCount = document.getElementById('logCount');
+        const btnClearLog = document.getElementById('btnClearLog');
+
+        /* =======================================================
+           SINTETIZADOR DE ÁUDIO AVANÇADO (Web Audio API)
+           ======================================================= */
+        let synthAudioCtx = null;
+
+        function playAlarmBeep() {
+            if (!state.audioEnabled) return;
+            try {
+                if (!synthAudioCtx) {
+                    synthAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                if (synthAudioCtx.state === 'suspended') {
+                    synthAudioCtx.resume();
+                }
+
+                const now = synthAudioCtx.currentTime;
+                const osc = synthAudioCtx.createOscillator();
+                const gain = synthAudioCtx.createGain();
+
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(600, now);
+                osc.frequency.exponentialRampToValueAtTime(1200, now + 0.15);
+                osc.frequency.exponentialRampToValueAtTime(600, now + 0.3);
+
+                gain.gain.setValueAtTime(0.4, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+
+                osc.connect(gain);
+                gain.connect(synthAudioCtx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.35);
+            } catch (e) {
+                console.error("Erro no som:", e);
+            }
+        }
+
+        // Troca de estado do Áudio
+        btnAudioToggle.addEventListener('click', () => {
+            state.audioEnabled = !state.audioEnabled;
+            if (state.audioEnabled) {
+                iconAudioOn.classList.remove('hidden');
+                iconAudioOff.classList.add('hidden');
+                labelAudio.textContent = 'Alarme: ON';
+                labelAudio.classList.add('text-emerald-400');
+                playAlarmBeep();
+            } else {
+                iconAudioOn.classList.add('hidden');
+                iconAudioOff.classList.remove('hidden');
+                labelAudio.textContent = 'Alarme: OFF';
+                labelAudio.classList.remove('text-emerald-400');
+            }
+        });
+
+        /* =======================================================
+           NAVEGAÇÃO E TABS
+           ======================================================= */
+        tabSensors.addEventListener('click', () => switchTab('sensors'));
+        tabCamera.addEventListener('click', () => switchTab('camera'));
+        tabAudio.addEventListener('click', () => switchTab('audio'));
+
+        function switchTab(tab) {
+            state.activeTab = tab;
+            
+            // Repor botões
+            const defaultTabClass = "py-2 px-1.5 rounded-xl text-[11px] font-semibold transition flex items-center justify-center gap-1 text-slate-400 hover:text-slate-200";
+            const activeTabClass = "py-2 px-1.5 rounded-xl text-[11px] font-bold transition flex items-center justify-center gap-1 bg-gradient-to-r from-emerald-500 to-teal-600 text-slate-950 shadow-md";
+
+            tabSensors.className = defaultTabClass;
+            tabCamera.className = defaultTabClass;
+            tabAudio.className = defaultTabClass;
+
+            panelSensors.classList.add('hidden');
+            panelCamera.classList.add('hidden');
+            panelAudio.classList.add('hidden');
+
+            if (tab === 'sensors') {
+                tabSensors.className = activeTabClass;
+                panelSensors.classList.remove('hidden');
+                stopCamera();
+            } else if (tab === 'camera') {
+                tabCamera.className = activeTabClass;
+                panelCamera.classList.remove('hidden');
+                startCamera();
+            } else if (tab === 'audio') {
+                tabAudio.className = activeTabClass;
+                panelAudio.classList.remove('hidden');
+                stopCamera();
+                if (state.micStream) {
+                    processAudioFrame();
+                }
+            }
+        }
+
+        /* =======================================================
+           DISPARO DE ALARME & REGISTO
+           ======================================================= */
+        function triggerAlarm(source) {
+            const now = Date.now();
+            if (now - state.lastMotionTime > 800) {
+                state.lastMotionTime = now;
+                
+                // Texto personalizado conforme a origem
+                alarmBannerText.textContent = source.includes('Ruído') || source.includes('Som') 
+                    ? 'Som Suspeito Detetado!' 
+                    : 'Movimento Detetado!';
+
+                // Mostrar Alerta Visual & Flash no Ecrã
+                alarmBanner.classList.remove('hidden');
+                mainBody.classList.add('alarm-flash');
+                playAlarmBeep();
+
+                if (state.activeTab === 'camera') {
+                    camOverlay.classList.add('border-rose-500', 'bg-rose-500/20');
+                }
+
+                logEvent(source);
+
+                setTimeout(() => {
+                    alarmBanner.classList.add('hidden');
+                    mainBody.classList.remove('alarm-flash');
+                    camOverlay.classList.remove('border-rose-500', 'bg-rose-500/20');
+                }, 1000);
+            }
+        }
+
+        function logEvent(source) {
+            state.totalLogs++;
+            logCount.textContent = state.totalLogs;
+
+            const timeStr = new Date().toLocaleTimeString();
+            const li = document.createElement('li');
+            li.className = "py-1 flex justify-between items-center text-[11px]";
+            li.innerHTML = `
+                <span class="flex items-center gap-1.5">
+                    <span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-ping"></span>
+                    <strong class="text-emerald-400">[${timeStr}]</strong> Evento em <span class="text-slate-200 font-semibold">${source}</span>
+                </span>
+                <span class="text-[9px] text-slate-500 font-sans uppercase bg-slate-800 px-1.5 py-0.5 rounded">ALERTA</span>
+            `;
+
+            if (eventLog.children.length === 1 && eventLog.children[0].classList.contains('italic')) {
+                eventLog.innerHTML = '';
+            }
+
+            eventLog.insertBefore(li, eventLog.firstChild);
+
+            while (eventLog.children.length > 25) {
+                eventLog.removeChild(eventLog.lastChild);
+            }
+        }
+
+        btnClearLog.addEventListener('click', () => {
+            state.totalLogs = 0;
+            logCount.textContent = '0';
+            eventLog.innerHTML = '<li class="py-1 text-slate-500 italic text-[11px]">Nenhum movimento ou som detetado.</li>';
+        });
+
+        /* =======================================================
+           MODO ARMAR SISTEMA (Contagem Decrescente)
+           ======================================================= */
+        btnArmSystem.addEventListener('click', () => {
+            if (state.armed) {
+                state.armed = false;
+                btnArmLabel.textContent = "Armar Alarme de Segurança (5s)";
+                btnArmSystem.className = "w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 text-slate-950 font-black text-xs uppercase tracking-wider shadow-lg shadow-emerald-500/20 active:scale-98 transition flex items-center justify-center gap-2";
+                countdownBanner.classList.add('hidden');
+                return;
+            }
+
+            let count = 5;
+            state.armCountdown = count;
+            countdownTimer.textContent = count;
+            countdownBanner.classList.remove('hidden');
+            btnArmSystem.disabled = true;
+
+            const timer = setInterval(() => {
+                count--;
+                countdownTimer.textContent = count;
+                if (count <= 0) {
+                    clearInterval(timer);
+                    countdownBanner.classList.add('hidden');
+                    state.armed = true;
+                    btnArmSystem.disabled = false;
+                    btnArmLabel.textContent = "SISTEMA ARMADO — Clique para Desarmar";
+                    btnArmSystem.className = "w-full py-3.5 rounded-2xl bg-gradient-to-r from-rose-500 to-red-600 text-slate-950 font-black text-xs uppercase tracking-wider shadow-lg shadow-rose-500/30 active:scale-98 transition flex items-center justify-center gap-2 animate-pulse";
+                }
+            }, 1000);
+        });
+
+        /* =======================================================
+           1. SENSORES FÍSICOS (Acelerómetro)
+           ======================================================= */
+        sensorSensSlider.addEventListener('input', (e) => {
+            state.sensorThreshold = parseFloat(e.target.value);
+            sensorSensLabel.textContent = `Limiar: ${state.sensorThreshold.toFixed(1)}`;
+        });
+
+        function handleDeviceMotion(event) {
+            if (state.activeTab !== 'sensors') return;
+
+            const acc = event.accelerationIncludingGravity || event.acceleration;
+            if (!acc) return;
+
+            const x = acc.x || 0;
+            const y = acc.y || 0;
+            const z = acc.z || 0;
+
+            valX.textContent = x.toFixed(2);
+            valY.textContent = y.toFixed(2);
+            valZ.textContent = z.toFixed(2);
+
+            const magnitude = Math.sqrt(x * x + y * y + z * z);
+            const netMotion = Math.abs(magnitude - 9.8);
+
+            sensorGauge.childNodes[0].nodeValue = netMotion.toFixed(1) + ' ';
+
+            const percent = Math.min((netMotion / 25) * 100, 100);
+            sensorBar.style.width = `${percent}%`;
+
+            const scaleFactor = 1 + Math.min(netMotion / 15, 0.4);
+            orbInner.style.transform = `scale(${scaleFactor})`;
+
+            if (netMotion > state.sensorThreshold) {
+                sensorBar.className = "bg-gradient-to-r from-rose-500 to-red-600 h-full transition-all duration-75";
+                orbOuter.className = "w-32 h-32 rounded-full border border-rose-500/60 flex items-center justify-center transition-all duration-300 bg-rose-500/10";
+                orbInner.className = "w-16 h-16 rounded-full bg-gradient-to-tr from-rose-500 to-red-600 flex items-center justify-center shadow-lg shadow-rose-500/50 transition-all duration-300";
+                
+                triggerAlarm('Acelerómetro');
+            } else {
+                sensorBar.className = "bg-gradient-to-r from-emerald-500 to-teal-400 h-full transition-all duration-75";
+                orbOuter.className = "w-32 h-32 rounded-full border border-emerald-500/30 flex items-center justify-center transition-all duration-300";
+                orbInner.className = "w-16 h-16 rounded-full bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center shadow-lg shadow-emerald-500/30 pulse-orb transition-all duration-300";
+            }
+        }
+
+        function initSensors() {
+            if (state.isIos) {
+                iosPermissionBox.classList.remove('hidden');
+                btnRequestPermission.addEventListener('click', () => {
+                    DeviceMotionEvent.requestPermission()
+                        .then(response => {
+                            if (response === 'granted') {
+                                iosPermissionBox.classList.add('hidden');
+                                window.addEventListener('devicemotion', handleDeviceMotion);
+                            } else {
+                                alert("Permissão negada para os sensores.");
+                            }
+                        })
+                        .catch(console.error);
+                });
+            } else if (window.DeviceMotionEvent) {
+                window.addEventListener('devicemotion', handleDeviceMotion);
+            } else {
+                sensorGauge.textContent = "N/A";
+            }
+        }
+
+        /* =======================================================
+           2. CÂMARA DE VÍDEO & RADAR
+           ======================================================= */
+        camSensSlider.addEventListener('input', (e) => {
+            state.cameraThreshold = parseInt(e.target.value);
+            camSensLabel.textContent = `${state.cameraThreshold}%`;
+        });
+
+        async function startCamera() {
+            stopCamera();
+            try {
+                const constraints = {
+                    video: {
+                        facingMode: state.currentFacingMode,
+                        width: { ideal: 320 },
+                        height: { ideal: 240 }
+                    }
+                };
+                state.stream = await navigator.mediaDevices.getUserMedia(constraints);
+                webcamVideo.srcObject = state.stream;
+                await webcamVideo.play();
+                requestAnimationFrame(processVideoFrame);
+            } catch (err) {
+                console.error("Erro ao aceder à câmara:", err);
+            }
+        }
+
+        function stopCamera() {
+            if (state.stream) {
+                state.stream.getTracks().forEach(track => track.stop());
+                state.stream = null;
+            }
+        }
+
+        btnToggleCam.addEventListener('click', () => {
+            state.currentFacingMode = state.currentFacingMode === 'environment' ? 'user' : 'environment';
+            if (state.activeTab === 'camera') {
+                startCamera();
+            }
+        });
+
+        let radarAngle = 0;
+        function drawRadarOverlay(ctx, width, height, motionLevel) {
+            ctx.clearRect(0, 0, width, height);
+
+            ctx.strokeStyle = 'rgba(16, 185, 129, 0.15)';
+            ctx.lineWidth = 1;
+
+            ctx.beginPath();
+            ctx.moveTo(width / 2, 0); ctx.lineTo(width / 2, height);
+            ctx.moveTo(0, height / 2); ctx.lineTo(width, height / 2);
+            ctx.stroke();
+
+            const maxRadius = Math.min(width, height) / 2;
+            ctx.beginPath();
+            ctx.arc(width / 2, height / 2, maxRadius * 0.4, 0, Math.PI * 2);
+            ctx.arc(width / 2, height / 2, maxRadius * 0.8, 0, Math.PI * 2);
+            ctx.stroke();
+
+            radarAngle += 0.04;
+            ctx.save();
+            ctx.translate(width / 2, height / 2);
+            ctx.rotate(radarAngle);
+
+            const gradient = ctx.createConicGradient(0, 0, 0);
+            gradient.addColorStop(0, 'rgba(16, 185, 129, 0.3)');
+            gradient.addColorStop(0.2, 'rgba(16, 185, 129, 0.0)');
+            gradient.addColorStop(1, 'rgba(16, 185, 129, 0.0)');
+
+            ctx.fillStyle = gradient;
+            ctx.beginPath();
+            ctx.arc(0, 0, maxRadius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+
+            if (motionLevel > state.cameraThreshold) {
+                ctx.fillStyle = 'rgba(244, 63, 94, 0.8)';
+                for (let i = 0; i < 5; i++) {
+                    const rx = (Math.random() - 0.5) * width * 0.7 + width / 2;
+                    const ry = (Math.random() - 0.5) * height * 0.7 + height / 2;
+                    ctx.beginPath();
+                    ctx.arc(rx, ry, Math.random() * 4 + 2, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+        }
+
+        let prevFrameData = null;
+
+        function processVideoFrame() {
+            if (state.activeTab !== 'camera' || !state.stream || webcamVideo.paused || webcamVideo.ended) {
+                return;
+            }
+
+            const width = 160;
+            const height = 120;
+
+            motionCanvas.width = width;
+            motionCanvas.height = height;
+
+            const ctx = motionCanvas.getContext('2d');
+            ctx.drawImage(webcamVideo, 0, 0, width, height);
+
+            const currentFrame = ctx.getImageData(0, 0, width, height);
+            const currentData = currentFrame.data;
+
+            let motionPercent = 0;
+
+            if (prevFrameData) {
+                let changedPixels = 0;
+                const totalPixels = width * height;
+                const pixelThreshold = 28;
+
+                for (let i = 0; i < currentData.length; i += 4) {
+                    const rDiff = Math.abs(currentData[i] - prevFrameData[i]);
+                    const gDiff = Math.abs(currentData[i + 1] - prevFrameData[i + 1]);
+                    const bDiff = Math.abs(currentData[i + 2] - prevFrameData[i + 2]);
+
+                    if ((rDiff + gDiff + bDiff) / 3 > pixelThreshold) {
+                        changedPixels++;
+                    }
+                }
+
+                motionPercent = Math.round((changedPixels / totalPixels) * 100);
+                camMotionValue.textContent = `${motionPercent}%`;
+                camMotionBar.style.width = `${Math.min(motionPercent * 4, 100)}%`;
+
+                if (motionPercent >= state.cameraThreshold) {
+                    camMotionBar.className = "bg-gradient-to-r from-rose-500 to-red-600 h-full transition-all duration-75";
+                    triggerAlarm('Câmara');
+                } else {
+                    camMotionBar.className = "bg-gradient-to-r from-emerald-500 to-teal-400 h-full transition-all duration-75";
+                }
+            }
+
+            const rCtx = radarCanvas.getContext('2d');
+            radarCanvas.width = webcamVideo.clientWidth || 320;
+            radarCanvas.height = webcamVideo.clientHeight || 240;
+            drawRadarOverlay(rCtx, radarCanvas.width, radarCanvas.height, motionPercent);
+
+            prevFrameData = currentData;
+            requestAnimationFrame(processVideoFrame);
+        }
+
+        /* =======================================================
+           3. DETETOR DE SOM / RUÍDO (Web Audio API)
+           ======================================================= */
+        audioSensSlider.addEventListener('input', (e) => {
+            state.audioThreshold = parseInt(e.target.value);
+            audioSensLabel.textContent = `${state.audioThreshold} dB`;
+        });
+
+        btnStartMic.addEventListener('click', async () => {
+            try {
+                state.micStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+                state.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                
+                const source = state.audioContext.createMediaStreamSource(state.micStream);
+                state.analyser = state.audioContext.createAnalyser();
+                state.analyser.fftSize = 256;
+                source.connect(state.analyser);
+
+                micPermissionBox.classList.add('hidden');
+                micActiveArea.classList.remove('hidden');
+
+                processAudioFrame();
+            } catch (err) {
+                console.error("Erro ao aceder ao microfone:", err);
+                alert("Não foi possível aceder ao microfone. Verifique as permissões.");
+            }
+        });
+
+        function processAudioFrame() {
+            if (state.activeTab !== 'audio' || !state.analyser) {
+                if (state.activeTab === 'audio' && state.analyser) {
+                    requestAnimationFrame(processAudioFrame);
+                }
+                return;
+            }
+
+            const bufferLength = state.analyser.frequencyBinCount;
+            const dataArray = new Uint8Array(bufferLength);
+            state.analyser.getByteFrequencyData(dataArray);
+
+            // Calcular média e volume (aproximação de nível dB/Volume)
+            let sum = 0;
+            for (let i = 0; i < bufferLength; i++) {
+                sum += dataArray[i];
+            }
+            const average = sum / bufferLength;
+            const dbLevel = Math.round((average / 255) * 100);
+
+            audioGauge.childNodes[0].nodeValue = dbLevel + ' ';
+            audioVolumeBar.style.width = `${Math.min(dbLevel * 1.2, 100)}%`;
+
+            // Desenhar Forma de Onda no Canvas
+            drawAudioVisualizer(dataArray, bufferLength);
+
+            // Alarme por ruído
+            if (dbLevel >= state.audioThreshold) {
+                audioVolumeBar.className = "bg-gradient-to-r from-rose-500 to-red-600 h-full transition-all duration-75";
+                triggerAlarm('Som / Ruído');
+            } else {
+                audioVolumeBar.className = "bg-gradient-to-r from-emerald-500 via-teal-400 to-rose-500 h-full transition-all duration-75";
+            }
+
+            requestAnimationFrame(processAudioFrame);
+        }
+
+        function drawAudioVisualizer(dataArray, bufferLength) {
+            const canvas = audioVisualizer;
+            canvas.width = canvas.clientWidth || 300;
+            canvas.height = canvas.clientHeight || 100;
+
+            const ctx = canvas.getContext('2d');
+            const width = canvas.width;
+            const height = canvas.height;
+
+            ctx.clearRect(0, 0, width, height);
+
+            const barWidth = (width / bufferLength) * 2.5;
+            let barHeight;
+            let x = 0;
+
+            for (let i = 0; i < bufferLength; i++) {
+                barHeight = (dataArray[i] / 255) * height;
+
+                ctx.fillStyle = `rgb(16, ${Math.min(255, dataArray[i] + 100)}, 129)`;
+                ctx.fillRect(x, height - barHeight, barWidth, barHeight);
+
+                x += barWidth + 1;
+            }
+        }
+
+        // Inicializar aplicação
+        window.addEventListener('DOMContentLoaded', () => {
+            initSensors();
+        });
+    </script>
+</body>
+</html>
